@@ -5,7 +5,6 @@
 const $ = (s) => document.querySelector(s);
 const canvas = $('#race');
 const line = $('#route-line');
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -249,7 +248,7 @@ void main(){
 /* ---------- drawing ---------- */
 
 let gl, U = {}, inst, instBuf, indexCount = 0, distance = 0;
-let paused = reduced.matches; // visitors who ask for less motion start the race themselves
+let paused = false; // always starts running; the Pause button stops it
 const FLOATS = 16;
 
 function setupGL() {
@@ -389,7 +388,6 @@ function start() {
   };
   new ResizeObserver(relayout).observe(document.body);
   addEventListener('resize', relayout);
-  reduced.addEventListener('change', () => setPaused(reduced.matches));
 
   const frame = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
