@@ -5,6 +5,7 @@
 const $ = (s) => document.querySelector(s);
 const canvas = $('#race');
 const line = $('#route-line');
+const probe = $('#vh');
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -13,12 +14,13 @@ const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 /* ---------- the course ---------- */
 
 const STEP = 6; // px between samples down the page
-let W = 0, H = 0, docH = 0, mobile = false, size = 0;
+let W = 0, H = 0; // H is 100vh, which stays put while a phone's address bar slides
+let docH = 0, mobile = false, size = 0;
 let course = null; // x, spread and distance for every STEP of page height
 
 function buildCourse() {
   W = document.documentElement.clientWidth;
-  H = innerHeight;
+  H = probe.offsetHeight;
   mobile = W <= 760;
   size = mobile ? 62 : clamp(W * 0.066, 74, 118);
   docH = document.body.offsetHeight;
@@ -288,10 +290,34 @@ function setupGL() {
   return true;
 }
 
+// The canvas is part of the page, not fixed to the screen: phones scroll the page without
+// waiting for scripts, and a fixed layer would slide off the line. It is taller than the
+// window and hops ahead only when scrolling is about to run past its edge.
+let canvasTop = 0, canvasH = 0, margin = 0;
+
 function resizeCanvas() {
   const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  margin = Math.round(H * (mobile ? 0.6 : 0.25));
+  canvasH = Math.min(docH, H + margin * 2);
+  canvas.style.height = `${canvasH}px`;
+  canvas.width = Math.round(W * dpr); canvas.height = Math.round(canvasH * dpr);
   gl.viewport(0, 0, canvas.width, canvas.height);
+  placeCanvas(scrollY - margin);
+}
+
+function placeCanvas(y) {
+  canvasTop = Math.round(clamp(y, 0, docH - canvasH));
+  canvas.style.transform = `translateY(${canvasTop}px)`;
+}
+
+let lastScroll = 0;
+function followScroll() {
+  const y = clamp(scrollY, 0, Math.max(0, docH - H)), down = y >= lastScroll;
+  lastScroll = y;
+  const above = y - canvasTop, below = canvasTop + canvasH - y - H;
+  const ahead = down ? below : above, behind = down ? above : below;
+  const atEnd = down ? canvasTop + canvasH >= docH : canvasTop <= 0;
+  if (behind < 0 || (ahead < margin * 0.5 && !atEnd)) placeCanvas(y - margin * (down ? 0.5 : 1.5));
 }
 
 // Shadow direction, shadow length and warmth from first light to full morning
@@ -307,7 +333,8 @@ function light(p) {
 }
 
 function draw() {
-  const top = scrollY;
+  followScroll();
+  const top = canvasTop;
   let n = 0;
   for (const r of runners) {
     let s = r.slot * course.length + distance - r.lag;
@@ -318,16 +345,16 @@ function draw() {
     r.x = c.x + c.ty * off;
     r.y = c.y - c.tx * off * 0.78;
     const y = r.y - top;
-    if (y < -size * 1.5 || y > H + size * 3) continue;
+    if (y < -size * 1.5 || y > canvasH + size * 3) continue;
     inst.set([r.x, y, Math.atan2(c.tx, c.ty / 0.78), r.phase, size * r.scale, r.amp, r.seed, ...r.top, ...r.short, ...r.skin], n * FLOATS);
     n++;
   }
-  const day = light(top / Math.max(1, docH - H));
+  const day = light(scrollY / Math.max(1, docH - H));
   gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
   if (!n) return;
   gl.bufferSubData(gl.ARRAY_BUFFER, 0, inst, 0, n * FLOATS);
-  gl.uniform2f(U.view, W, H);
+  gl.uniform2f(U.view, W, canvasH);
   gl.uniform3f(U.sun, day[0], day[1], day[2]);
   gl.uniform3f(U.warm, day[3], day[4], day[5]);
   gl.uniform4f(U.shade, 0.14, 0.09, 0.42, 0.36);
@@ -381,6 +408,7 @@ function start() {
 
   let last = performance.now(), drawnAt = -1, dirty = true;
   const relayout = () => {
+    if (W === document.documentElement.clientWidth && H === probe.offsetHeight && docH === document.body.offsetHeight) return;
     const wasMobile = mobile;
     buildCourse(); resizeCanvas();
     if (wasMobile !== mobile) fillPack();
