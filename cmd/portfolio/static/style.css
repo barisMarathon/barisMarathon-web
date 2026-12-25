@@ -12,12 +12,15 @@
   --display:Anybody,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
+/* Browsers fill the status bar and the overscroll area with this flat colour; race.js switches it for the far end */
+html,body{background-color:#a9b0fa}
+html.far,html.far body{background-color:#c5ecdf}
 html{scroll-behavior:smooth;scrollbar-color:var(--ink) #a9b0fa;-webkit-text-size-adjust:100%}
 body{
-  position:relative;color:var(--ink);overflow-x:clip;
+  position:relative;isolation:isolate;color:var(--ink);overflow-x:clip;
   font:500 clamp(1.125rem,.98rem + .5vw,1.4rem)/1.5 Schibsted,sans-serif;
   /* One road, lit from before dawn to full morning */
-  background:linear-gradient(in oklab,#a9b0fa 0,#c9aef0 9%,#ff9fa8 24%,#ff9d7d 40%,#ffb155 56%,#ffcb4d 72%,#ffe08a 86%,#c5ecdf 100%);
+  background-image:linear-gradient(in oklab,#a9b0fa 0,#c9aef0 9%,#ff9fa8 24%,#ff9d7d 40%,#ffb155 56%,#ffcb4d 72%,#ffe08a 86%,#c5ecdf 100%);
 }
 ::selection{background:var(--line);color:var(--paint)}
 :focus-visible{outline:3px solid var(--line);outline-offset:5px;border-radius:4px}

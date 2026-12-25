@@ -332,8 +332,22 @@ function light(p) {
   return DAY[i].map((c, k) => lerp(c, DAY[i + 1][k], f - i));
 }
 
+// Same stops as the road in style.css, for the browser's own bars
+const ROAD = [[0, '#a9b0fa'], [0.09, '#c9aef0'], [0.24, '#ff9fa8'], [0.4, '#ff9d7d'], [0.56, '#ffb155'], [0.72, '#ffcb4d'], [0.86, '#ffe08a'], [1, '#c5ecdf']].map(([p, c]) => [p, rgb(c)]);
+const theme = $('meta[name=theme-color]');
+let shade = '';
+function tintBrowser() {
+  const p = clamp(scrollY / Math.max(1, docH - H), 0, 1);
+  const i = Math.max(1, ROAD.findIndex(([q]) => q >= p)), [a, ca] = ROAD[i - 1], [b, cb] = ROAD[i];
+  const c = '#' + ca.map((v, k) => Math.round(lerp(v, cb[k], (p - a) / (b - a)) * 255).toString(16).padStart(2, '0')).join('');
+  if (c === shade) return;
+  shade = theme.content = c;
+  document.documentElement.classList.toggle('far', p > 0.5);
+}
+
 function draw() {
   followScroll();
+  tintBrowser();
   const top = canvasTop;
   let n = 0;
   for (const r of runners) {
