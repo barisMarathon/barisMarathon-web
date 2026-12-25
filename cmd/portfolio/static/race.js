@@ -114,7 +114,7 @@ function report() {
 
 function pull(r) {
   if (!r || r.state !== 'run') return;
-  if (still()) { r.top = FRESH; report(); draw(); return; }
+  if (paused) { r.top = FRESH; report(); draw(); return; }
   r.state = 'out'; r.t = 0; r.dir = r.lane > 0 || (!mobile && r.x < W / 2) ? 1 : -1;
   if (r.x > W * 0.85) r.dir = -1;
   report();
@@ -248,9 +248,9 @@ void main(){
 
 /* ---------- drawing ---------- */
 
-let gl, U = {}, inst, instBuf, indexCount = 0, distance = 0, paused = false;
+let gl, U = {}, inst, instBuf, indexCount = 0, distance = 0;
+let paused = reduced.matches; // visitors who ask for less motion start the race themselves
 const FLOATS = 16;
-const still = () => paused || reduced.matches;
 
 function setupGL() {
   gl = canvas.getContext('webgl2', { alpha: true, antialias: true, stencil: true, premultipliedAlpha: true });
@@ -363,11 +363,14 @@ function start() {
   $('.try').hidden = false;
 
   const pause = $('#pause');
-  pause.hidden = reduced.matches;
-  pause.addEventListener('click', () => {
-    paused = !paused;
-    pause.setAttribute('aria-pressed', paused);
-  });
+  const setPaused = (p) => {
+    paused = p;
+    pause.firstChild.data = p ? 'Start' : 'Pause';
+    pause.classList.toggle('start', p);
+  };
+  setPaused(paused);
+  pause.hidden = false;
+  pause.addEventListener('click', () => setPaused(!paused));
   $('#pull').addEventListener('click', () => {
     const seen = runners.filter((r) => r.state === 'run' && r.y - scrollY > H * 0.25 && r.y - scrollY < H * 0.75);
     pull(seen[Math.floor(Math.random() * seen.length)]);
@@ -386,13 +389,13 @@ function start() {
   };
   new ResizeObserver(relayout).observe(document.body);
   addEventListener('resize', relayout);
-  reduced.addEventListener('change', () => { pause.hidden = reduced.matches; dirty = true; });
+  reduced.addEventListener('change', () => setPaused(reduced.matches));
 
   const frame = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (!still()) step(dt);
-    if (!still() || dirty || drawnAt !== scrollY) { draw(); drawnAt = scrollY; dirty = false; }
+    if (!paused) step(dt);
+    if (!paused || dirty || drawnAt !== scrollY) { draw(); drawnAt = scrollY; dirty = false; }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
